@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AF TUNNEL — Admin Dashboard</title>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --card: #141414;
+      --card-elev: #1d1d1d;
+      --red: #ff0000;
+      --gold: #ffd700;
+      --green: #00ff7f;
+      --text: #ffffff;
+      --muted: #a0a0a0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: var(--card); border: 1.5px solid var(--red);
+      border-radius: 14px; padding: 24px;
+      box-shadow: 0 0 22px rgba(255, 0, 0, 0.25);
+    }
+    .login-card { width: 100%; max-width: 380px; }
+    h1, h2, h3 { margin: 0 0 12px; }
+    .brand { color: var(--text); text-shadow: 0 0 12px var(--red); letter-spacing: 2px; }
+    .gold { color: var(--gold); }
+    input, select {
+      width: 100%; padding: 10px 12px; margin-bottom: 12px;
+      background: var(--card-elev); color: var(--text);
+      border: 1px solid rgba(255, 0, 0, 0.45); border-radius: 8px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--red); }
+    button {
+      cursor: pointer; border: none; border-radius: 8px;
+      padding: 10px 16px; font-weight: 700; color: #fff;
+      background: var(--red); box-shadow: 0 0 12px rgba(255, 0, 0, 0.4);
+    }
+    button.secondary {
+      background: var(--card-elev); border: 1px solid var(--red); box-shadow: none;
+    }
+    button.gold-btn {
+      background: var(--gold); color: #0a0a0a;
+      box-shadow: 0 0 14px rgba(255, 215, 0, 0.45);
+    }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      justify-content: space-between; padding: 16px 24px;
+      border-bottom: 1px solid rgba(255, 0, 0, 0.45);
+      background: var(--card);
+    }
+    .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn.active { background: var(--red); }
+    table {
+      width: 100%; border-collapse: collapse; margin-top: 12px;
+      background: var(--card); border-radius: 12px; overflow: hidden;
+    }
+    th, td {
+      padding: 10px 12px; text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 14px;
+    }
+    th { background: var(--card-elev); color: var(--gold); }
+    .badge {
+      padding: 3px 8px; border-radius: 10px; font-size: 11px;
+      font-weight: 800; background: rgba(255, 0, 0, 0.2);
+      border: 1px solid var(--red);
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .status-bar { margin-top: 10px; color: var(--green); font-weight: 600; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-card { width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <div class="card login-card">
+      <h1 class="brand">AF TUNNEL</h1>
+      <p class="gold" style="margin-top:0">Black Clover Admin Control</p>
+      <input id="loginUser" placeholder="Username" value="asta" />
+      <input id="loginPass" type="password" placeholder="Password" />
+      <button style="width:100%" onclick="login()">Sign In</button>
+      <p id="loginErr" style="color:var(--red);margin-bottom:0"></p>
+    </div>
+  </div>
+
+  <div id="dashView" class="hidden">
+    <header>
+      <div>
+        <h2 class="brand" style="margin:0">AF TUNNEL ADMIN</h2>
+        <small style="color:var(--muted)">Dev: ASTA (@ASTAAKG)</small>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="gold-btn" onclick="compileEncrypt()">Compile &amp; Encrypt</button>
+        <button class="secondary" onclick="logout()">Logout</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div id="statusMsg" class="status-bar"></div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('servers', this)">Servers</button>
+        <button class="tab-btn secondary" onclick="switchTab('hosts', this)">Hosts</button>
+        <button class="tab-btn secondary" onclick="switchTab('control', this)">App Control</button>
+      </div>
+
+      <section id="tab-servers" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>VPN Servers (<span id="serverCount">0</span>)</h3>
+          <button onclick="openServerModal()">+ Add Server</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>Name</th><th>Host</th><th>Port</th><th>Protocol</th><th>Flag</th><th>Category</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="serversBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-hosts" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>SNI / Payload Hosts (<span id="hostCount">0</span>)</h3>
+          <button onclick="openHostModal()">+ Add Host</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>Name</th><th>SNI</th><th>Type</th><th>Category</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="hostsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-control" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Push Notification</h3>
+            <input id="notifTitle" placeholder="Title" value="AF TUNNEL" />
+            <input id="notifBody" placeholder="Message body" />
+            <button onclick="sendNotification()">Broadcast Notification</button>
+          </div>
+          <div class="card">
+            <h3>Force App Update</h3>
+            <input id="minVer" placeholder="Minimum Version" value="2.0.0" />
+            <input id="latestVer" placeholder="Latest Version" value="2.0.0" />
+            <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+              <input id="forceUpdate" type="checkbox" style="width:auto;margin:0" /> Force Update
+            </label>
+            <button onclick="saveVersion()">Save Version Policy</button>
+          </div>
+          <div class="card">
+            <h3>Block User / Device</h3>
+            <input id="blockDeviceId" placeholder="Device ID" />
+            <input id="blockReason" placeholder="Reason" value="Blocked by admin" />
+            <button onclick="blockUser()">Block Device</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="card modal-card" id="modalContent"></div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('af_admin_token') || '';
+    let serversCache = [];
+    let hostsCache = [];
+
+    if (token) showDashboard();
+
+    async function api(path, method = 'GET', body = null) {
+      const res = await fetch(path, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+        },
+        body: body ? JSON.stringify(body) : null
+      });
+      if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    async function login() {
+      const username = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
+      try {
+        const data = await api('/api/admin/login', 'POST', { username, password });
+        token = data.token;
+        localStorage.setItem('af_admin_token', token);
+        showDashboard();
+      } catch (e) {
+        document.getElementById('loginErr').textContent = 'Invalid login credentials.';
+      }
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('af_admin_token');
+      document.getElementById('dashView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    }
+
+    async function showDashboard() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('dashView').classList.remove('hidden');
+      await Promise.all([loadServers(), loadHosts()]);
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('section[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.classList.add('secondary'); });
+      btn.classList.add('active'); btn.classList.remove('secondary');
+    }
+
+    async function loadServers() {
+      serversCache = await api('/api/admin/servers');
+      document.getElementById('serverCount').textContent = serversCache.length;
+      document.getElementById('serversBody').innerHTML = serversCache.map(s => `
+        <tr>
+          <td>${s.name}</td><td>${s.host}</td><td>${s.port}</td>
+          <td><span class="badge">${s.protocol}</span></td>
+          <td>${s.flag}</td><td>${s.category}</td>
+          <td>
+            <button class="secondary" onclick='openServerModal(${JSON.stringify(s)})'>Edit</button>
+            <button onclick="deleteServer(${s.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    async function loadHosts() {
+      hostsCache = await api('/api/admin/hosts');
+      document.getElementById('hostCount').textContent = hostsCache.length;
+      document.getElementById('hostsBody').innerHTML = hostsCache.map(h => `
+        <tr>
+          <td>${h.name}</td><td>${h.sni}</td>
+          <td><span class="badge">${h.type.toUpperCase()}</span></td>
+          <td>${h.category}</td>
+          <td>
+            <button class="secondary" onclick='openHostModal(${JSON.stringify(h)})'>Edit</button>
+            <button onclick="deleteHost(${h.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function openServerModal(s = null) {
+      document.getElementById('modalContent').innerHTML = `
+        <h3>${s ? 'Edit Server' : 'Add Server'}</h3>
+        <input id="sName" placeholder="Name" value="${s ? s.name : ''}" />
+        <input id="sHost" placeholder="Host / IP" value="${s ? s.host : ''}" />
+        <input id="sPort" placeholder="Port" value="${s ? s.port : '443'}" />
+        <input id="sProto" placeholder="Protocol" value="${s ? s.protocol : 'VLESS'}" />
+        <input id="sFlag" placeholder="Flag (e.g. de, us, fr)" value="${s ? s.flag : 'de'}" />
+        <input id="sCat" placeholder="Category" value="${s ? s.category : 'v2ray_servers'}" />
+        <input id="sPath" placeholder="WS Path (optional)" value="${s && s.path ? s.path : ''}" />
+        <input id="sUuid" placeholder="UUID (optional)" value="${s && s.uuid ? s.uuid : ''}" />
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="secondary" onclick="closeModal()">Cancel</button>
+          <button onclick="saveServer(${s ? s.id : 'null'})">Save</button>
+        </div>`;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    async function saveServer(id) {
+      await api('/api/admin/server', 'POST', {
+        id,
+        name: document.getElementById('sName').value,
+        host: document.getElementById('sHost').value,
+        port: document.getElementById('sPort').value,
+        protocol: document.getElementById('sProto').value,
+        flag: document.getElementById('sFlag').value,
+        category: document.getElementById('sCat').value,
+        path: document.getElementById('sPath').value || null,
+        uuid: document.getElementById('sUuid').value || null
+      });
+      closeModal();
+      await loadServers();
+      setStatus('Server saved.');
+    }
+
+    async function deleteServer(id) {
+      await api('/api/admin/server/' + id, 'DELETE');
+      await loadServers();
+      setStatus('Server deleted.');
+    }
+
+    function openHostModal(h = null) {
+      document.getElementById('modalContent').innerHTML = `
+        <h3>${h ? 'Edit Host' : 'Add Host'}</h3>
+        <input id="hName" placeholder="Name" value="${h ? h.name : ''}" />
+        <input id="hSni" placeholder="SNI / Host" value="${h ? h.sni : ''}" />
+        <input id="hType" placeholder="Type (sni, vless, vmess, payload)" value="${h ? h.type : 'sni'}" />
+        <input id="hCat" placeholder="Category" value="${h ? h.category : 'etisalat_line'}" />
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="secondary" onclick="closeModal()">Cancel</button>
+          <button onclick="saveHost(${h ? h.id : 'null'})">Save</button>
+        </div>`;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    async function saveHost(id) {
+      await api('/api/admin/host', 'POST', {
+        id,
+        name: document.getElementById('hName').value,
+        sni: document.getElementById('hSni').value,
+        type: document.getElementById('hType').value,
+        category: document.getElementById('hCat').value
+      });
+      closeModal();
+      await loadHosts();
+      setStatus('Host saved.');
+    }
+
+    async function deleteHost(id) {
+      await api('/api/admin/host/' + id, 'DELETE');
+      await loadHosts();
+      setStatus('Host deleted.');
+    }
+
+    async function compileEncrypt() {
+      const res = await api('/api/admin/compile', 'POST');
+      setStatus(`Compiled & encrypted: ${res.servers} servers, ${res.hosts} hosts (${res.bytes} bytes).`);
+    }
+
+    async function sendNotification() {
+      await api('/api/admin/notification', 'POST', {
+        title: document.getElementById('notifTitle').value,
+        body: document.getElementById('notifBody').value
+      });
+      setStatus('Notification broadcast updated.');
+    }
+
+    async function saveVersion() {
+      await api('/api/admin/version', 'POST', {
+        min_version: document.getElementById('minVer').value,
+        latest_version: document.getElementById('latestVer').value,
+        force_update: document.getElementById('forceUpdate').checked
+      });
+      setStatus('Version policy updated.');
+    }
+
+    async function blockUser() {
+      await api('/api/admin/block-user', 'POST', {
+        device_id: document.getElementById('blockDeviceId').value,
+        reason: document.getElementById('blockReason').value
+      });
+      setStatus('Device blocked.');
+    }
+
+    function closeModal() { document.getElementById('modalBackdrop').classList.add('hidden'); }
+    function setStatus(msg) { document.getElementById('statusMsg').textContent = msg; }
+  </script>
+</body>
+</html>
